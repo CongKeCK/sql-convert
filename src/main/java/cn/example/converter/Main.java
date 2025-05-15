@@ -45,16 +45,16 @@ public class Main {
         stmtList.forEach(item -> {
             if (JdbcConstants.DM.name().equals(database)) {
                 DamengConverter damengConverter = new DamengConverter(item);
-                List<String> result = damengConverter.convertStatement();
+                List<String> result = damengConverter.convert();
                 result.forEach(System.out::println);
             } else if (JdbcConstants.GBASE.name().equals(database)) {
                 // 南大通用
                 GBaseConverter gBaseConverter = new GBaseConverter(item, finalSchemaName);
-                List<String> result = gBaseConverter.convertStatement();
+                List<String> result = gBaseConverter.convert();
                 result.forEach(System.out::println);
             } else if (JdbcConstants.KINGBASE.name().equals(database)) {
                 KingBaseConverter kingBaseConverter = new KingBaseConverter(item, finalSchemaName);
-                List<String> result = kingBaseConverter.convertStatement();
+                List<String> result = kingBaseConverter.convert();
                 result.forEach(System.out::println);
             }
         });
@@ -93,19 +93,19 @@ public class Main {
         stmtList.forEach(item -> {
             if (database == 1) {
                 DamengConverter damengConverter = new DamengConverter(item);
-                List<String> result = damengConverter.convertStatement();
+                List<String> result = damengConverter.convert();
                 result.forEach(sss -> {
                     System.out.println(sss);
                 });
             } else if (database == 2) {
                 GBaseConverter gBaseConverter = new GBaseConverter(item, finalSchemaName);
-                List<String> result = gBaseConverter.convertStatement();
+                List<String> result = gBaseConverter.convert();
                 result.forEach(sss -> {
                     System.out.println(sss);
                 });
             } else if (database == 3) {
                 KingBaseConverter kingBaseConverter = new KingBaseConverter(item, finalSchemaName);
-                List<String> result = kingBaseConverter.convertStatement();
+                List<String> result = kingBaseConverter.convert();
                 result.forEach(sss -> {
                     System.out.println(sss);
                 });
