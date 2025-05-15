@@ -33,6 +33,7 @@ public class DamengConverter extends BaseConverter {
     private List<String> updateList = new ArrayList<>();
 
     private List<String> selectList = new ArrayList<>();
+    private Map<String, SQLExpr> selectAliasMap = new HashMap<>();
 
     // 定义MySQL和达梦数据库的函数映射
     private static final Map<String, String> FUNCTION_MAPPING = new HashMap<>();
@@ -52,24 +53,33 @@ public class DamengConverter extends BaseConverter {
         FUNCTION_MAPPING.put("DATEDIFF", "-");
         FUNCTION_MAPPING.put("IFNULL", "NVL");
         FUNCTION_MAPPING.put("UUID", "SYS_GUID");
-        FUNCTION_MAPPING.put("GROUP_CONCAT", "STRING_AGG");
+        FUNCTION_MAPPING.put("GROUP_CONCAT", "WM_CONCAT");
         FUNCTION_MAPPING.put("FIND_IN_SET", "INSTR");
-        FUNCTION_MAPPING.put("UNIX_TIMESTAMP", "EXTRACT(EPOCH FROM CURRENT_TIMESTAMP)");
+        FUNCTION_MAPPING.put("UNIX_TIMESTAMP", "EXTRACT(EPOCH FROM SYSDATE)");
         FUNCTION_MAPPING.put("LOCATE", "INSTR");
         FUNCTION_MAPPING.put("COALESCE", "COALESCE");
         FUNCTION_MAPPING.put("REPLACE", "REPLACE");
     }
 
-    // 转换分页查询
     private static String convertPagination(String query) {
-        // 匹配MySQL的LIMIT和OFFSET
-        Pattern limitPattern = Pattern.compile("LIMIT\\s+(\\d+)\\s+OFFSET\\s+(\\d+)", Pattern.CASE_INSENSITIVE);
-        Matcher limitMatcher = limitPattern.matcher(query);
-        if (limitMatcher.find()) {
-            String limit = limitMatcher.group(1);
-            String offset = limitMatcher.group(2);
-            return limitMatcher.replaceFirst("FETCH FIRST " + limit + " ROWS ONLY OFFSET " + offset);
+        // 匹配 LIMIT offset, size
+        Pattern pattern1 = Pattern.compile("LIMIT\\s+(\\d+)\\s*,\\s*(\\d+)", Pattern.CASE_INSENSITIVE);
+        Matcher matcher1 = pattern1.matcher(query);
+        if (matcher1.find()) {
+            String offset = matcher1.group(1);
+            String limit = matcher1.group(2);
+            return matcher1.replaceFirst("OFFSET " + offset + " FETCH FIRST " + limit + " ROWS ONLY");
         }
+
+        // 匹配 LIMIT size OFFSET offset
+        Pattern pattern2 = Pattern.compile("LIMIT\\s+(\\d+)\\s+OFFSET\\s+(\\d+)", Pattern.CASE_INSENSITIVE);
+        Matcher matcher2 = pattern2.matcher(query);
+        if (matcher2.find()) {
+            String limit = matcher2.group(1);
+            String offset = matcher2.group(2);
+            return matcher2.replaceFirst("OFFSET " + offset + " FETCH FIRST " + limit + " ROWS ONLY");
+        }
+
         return query;
     }
 
@@ -173,7 +183,7 @@ public class DamengConverter extends BaseConverter {
             if (where != null) {
                 sb.append(" WHERE ").append(processWhereCondition(where));
             }
-
+            collectSelectAliases(block);
             // GROUP BY
             List<SQLExpr> groupBy = block.getGroupBy() != null ? block.getGroupBy().getItems() : Collections.emptyList();
             if (!groupBy.isEmpty()) {
@@ -186,8 +196,8 @@ public class DamengConverter extends BaseConverter {
                 }
                 SQLExpr having = block.getGroupBy().getHaving();
                 if (having != null) {
-                    sb.append(" HAVING ").append(having.toString());
-                }
+                    SQLExpr replacedHaving = replaceAliasWithExpr(having);
+                    sb.append(" HAVING ").append(replacedHaving.toString());                }
             }
 
             // ORDER BY
@@ -226,7 +236,27 @@ public class DamengConverter extends BaseConverter {
 
         return sb.toString();
     }
-
+    private void collectSelectAliases(SQLSelectQueryBlock block) {
+        selectAliasMap.clear();
+        for (SQLSelectItem item : block.getSelectList()) {
+            if (item.getAlias() != null) {
+                selectAliasMap.put(item.getAlias(), item.getExpr());
+            }
+        }
+    }
+    private SQLExpr replaceAliasWithExpr(SQLExpr expr) {
+        if (expr instanceof SQLIdentifierExpr) {
+            String aliasName = ((SQLIdentifierExpr) expr).getName();
+            return selectAliasMap.getOrDefault(aliasName, expr);
+        } else if (expr instanceof SQLBinaryOpExpr) {
+            SQLBinaryOpExpr binaryExpr = (SQLBinaryOpExpr) expr;
+            SQLExpr left = replaceAliasWithExpr(binaryExpr.getLeft());
+            SQLExpr right = replaceAliasWithExpr(binaryExpr.getRight());
+            return new SQLBinaryOpExpr(left, binaryExpr.getOperator(), right);
+        }
+        // 可继续扩展其他类型...
+        return expr;
+    }
     private String processSelectItem(SQLSelectItem item) {
         item.getExpr().accept(createFunctionReplaceVisitor());
         String expr = item.getExpr().toString();
@@ -329,7 +359,7 @@ public class DamengConverter extends BaseConverter {
                     if (parameters.size() >= 1) {
                         SQLExpr col = parameters.get(0);
                         SQLCharExpr defaultSep = new SQLCharExpr(",");
-                        SQLMethodInvokeExpr stringAgg = new SQLMethodInvokeExpr("STRING_AGG"); // STRING_AGG
+                        SQLMethodInvokeExpr stringAgg = new SQLMethodInvokeExpr("WM_CONCAT"); // STRING_AGG
                         stringAgg.addParameter(col);
                         stringAgg.addParameter(defaultSep);
 
