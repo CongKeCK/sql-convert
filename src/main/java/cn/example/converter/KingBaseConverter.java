@@ -1,40 +1,93 @@
 package cn.example.converter;
 
-import com.alibaba.druid.sql.ast.*;
-import com.alibaba.druid.sql.ast.expr.*;
-import com.alibaba.druid.sql.ast.statement.*;
+import com.alibaba.druid.sql.ast.SQLCurrentTimeExpr;
+import com.alibaba.druid.sql.ast.SQLDataTypeImpl;
+import com.alibaba.druid.sql.ast.SQLExpr;
+import com.alibaba.druid.sql.ast.SQLIndexDefinition;
+import com.alibaba.druid.sql.ast.SQLLimit;
+import com.alibaba.druid.sql.ast.SQLObject;
+import com.alibaba.druid.sql.ast.SQLOrderBy;
+import com.alibaba.druid.sql.ast.SQLOrderingSpecification;
+import com.alibaba.druid.sql.ast.expr.SQLAggregateExpr;
+import com.alibaba.druid.sql.ast.expr.SQLBinaryExpr;
+import com.alibaba.druid.sql.ast.expr.SQLBinaryOpExpr;
+import com.alibaba.druid.sql.ast.expr.SQLBinaryOperator;
+import com.alibaba.druid.sql.ast.expr.SQLCharExpr;
+import com.alibaba.druid.sql.ast.expr.SQLIdentifierExpr;
+import com.alibaba.druid.sql.ast.expr.SQLInListExpr;
+import com.alibaba.druid.sql.ast.expr.SQLIntegerExpr;
+import com.alibaba.druid.sql.ast.expr.SQLMethodInvokeExpr;
+import com.alibaba.druid.sql.ast.expr.SQLNullExpr;
+import com.alibaba.druid.sql.ast.statement.SQLAlterTableAddColumn;
+import com.alibaba.druid.sql.ast.statement.SQLAlterTableAddConstraint;
+import com.alibaba.druid.sql.ast.statement.SQLAlterTableAddIndex;
+import com.alibaba.druid.sql.ast.statement.SQLAlterTableStatement;
+import com.alibaba.druid.sql.ast.statement.SQLAssignItem;
+import com.alibaba.druid.sql.ast.statement.SQLColumnConstraint;
+import com.alibaba.druid.sql.ast.statement.SQLColumnDefinition;
+import com.alibaba.druid.sql.ast.statement.SQLConstraint;
+import com.alibaba.druid.sql.ast.statement.SQLCreateIndexStatement;
+import com.alibaba.druid.sql.ast.statement.SQLDropTableStatement;
+import com.alibaba.druid.sql.ast.statement.SQLExprStatement;
+import com.alibaba.druid.sql.ast.statement.SQLExprTableSource;
+import com.alibaba.druid.sql.ast.statement.SQLJoinTableSource;
+import com.alibaba.druid.sql.ast.statement.SQLNotNullConstraint;
+import com.alibaba.druid.sql.ast.statement.SQLSelect;
+import com.alibaba.druid.sql.ast.statement.SQLSelectItem;
+import com.alibaba.druid.sql.ast.statement.SQLSelectOrderByItem;
+import com.alibaba.druid.sql.ast.statement.SQLSelectQuery;
+import com.alibaba.druid.sql.ast.statement.SQLSelectQueryBlock;
+import com.alibaba.druid.sql.ast.statement.SQLSelectStatement;
+import com.alibaba.druid.sql.ast.statement.SQLSubqueryTableSource;
+import com.alibaba.druid.sql.ast.statement.SQLTableElement;
+import com.alibaba.druid.sql.ast.statement.SQLTableSource;
+import com.alibaba.druid.sql.ast.statement.SQLTruncateStatement;
+import com.alibaba.druid.sql.ast.statement.SQLUnionQuery;
 import com.alibaba.druid.sql.dialect.mysql.ast.MySqlKey;
 import com.alibaba.druid.sql.dialect.mysql.ast.MySqlPrimaryKey;
 import com.alibaba.druid.sql.dialect.mysql.ast.MySqlUnique;
-import com.alibaba.druid.sql.dialect.mysql.ast.statement.*;
+import com.alibaba.druid.sql.dialect.mysql.ast.statement.MySqlAlterTableChangeColumn;
+import com.alibaba.druid.sql.dialect.mysql.ast.statement.MySqlAlterTableModifyColumn;
+import com.alibaba.druid.sql.dialect.mysql.ast.statement.MySqlCreateTableStatement;
+import com.alibaba.druid.sql.dialect.mysql.ast.statement.MySqlDeleteStatement;
+import com.alibaba.druid.sql.dialect.mysql.ast.statement.MySqlInsertStatement;
+import com.alibaba.druid.sql.dialect.mysql.ast.statement.MySqlRenameTableStatement;
+import com.alibaba.druid.sql.dialect.mysql.ast.statement.MySqlUpdateStatement;
 import com.alibaba.druid.sql.visitor.SQLASTVisitor;
 import com.alibaba.druid.sql.visitor.SQLASTVisitorAdapter;
-import org.apache.commons.collections.CollectionUtils;
+import com.alibaba.druid.util.JdbcConstants;
 import org.apache.commons.lang3.StringUtils;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * @Auther: sichen
- * @Date: 2023/5/15 16:17
+ * CongKe
+ *
+ * @Date: 2025/5/15 16:17
  * @Description: KingBaseConverter
  */
 public class KingBaseConverter extends BaseConverter {
+
+    public KingBaseConverter() {
+        super();
+    }
+
+    /**
+     * schema名称
+     */
     private String schemaName = "PUBLIC";
 
-    private SQLStatement statement;
 
-    private List<String> tableList = new ArrayList<>();
-    private List<String> commentList = new ArrayList<>();
-    private List<String> indexList = new ArrayList<>();
-    private List<String> alterList = new ArrayList<>();
-    private List<String> sequenceList = new ArrayList<>();
-    private List<String> insertList = new ArrayList<>();
-    private List<String> updateList = new ArrayList<>();
-    private List<String> selectList = new ArrayList<>();
-    // 定义MySQL和人大金仓数据库的函数映射
+    /**
+     * 定义MySQL和人大金仓数据库的函数映射
+     */
     private static final Map<String, String> MYSQL_TO_KINGBASE_FUNCTION_MAP = new HashMap<>();
 
     static {
@@ -48,65 +101,21 @@ public class KingBaseConverter extends BaseConverter {
         // 可以根据需要继续添加更多函数映射
     }
 
-    public KingBaseConverter(SQLStatement statement, String schemaName) {
-        this.statement = statement;
-        if (StringUtils.isNotBlank(schemaName)) {
-            this.schemaName = schemaName;
-        }
+
+    /**
+     * 转换器适配
+     *
+     * @param dbType 数据库类型
+     * @return 是否适配
+     */
+    @Override
+    public boolean support(String dbType) {
+        return JdbcConstants.KINGBASE.name().equals(dbType);
     }
 
-    public List<String> convertStatement() {
-        List<String> result = new ArrayList<>();
-        if (statement instanceof MySqlCreateTableStatement) {
-            convertCreateTabletStatement((MySqlCreateTableStatement) statement);
-        } else if (statement instanceof MySqlInsertStatement) {
-            convertInsertStatement((MySqlInsertStatement) statement);
-        } else if (statement instanceof SQLCreateIndexStatement) {
-            convertCreateIndexStatement((SQLCreateIndexStatement) statement);
-        } else if (statement instanceof MySqlUpdateStatement) {
-            convertUpdateStatement((MySqlUpdateStatement) statement);
-        } else if (statement instanceof MySqlDeleteStatement) {
-            convertDeleteStatement((MySqlDeleteStatement) statement);
-        } else if (statement instanceof SQLAlterTableStatement) {
-            convertAlterTableStatement((SQLAlterTableStatement) statement);
-        } else if (statement instanceof MySqlRenameTableStatement) {
-            convertRenameTableStatement((MySqlRenameTableStatement) statement);
-        } else if (statement instanceof SQLDropTableStatement) {
-            convertDropTableStatement((SQLDropTableStatement) statement);
-        } else if (statement instanceof SQLTruncateStatement) {
-            convertTruncateStatement((SQLTruncateStatement) statement);
-        }else if (statement instanceof SQLSelectStatement) {
-            convertQueryStatement((SQLSelectStatement) statement);
-        }
 
-
-        if (CollectionUtils.isNotEmpty(tableList)) {
-            result.addAll(tableList);
-        }
-        if (CollectionUtils.isNotEmpty(alterList)) {
-            result.addAll(alterList);
-        }
-        if (CollectionUtils.isNotEmpty(commentList)) {
-            result.addAll(commentList);
-        }
-        if (CollectionUtils.isNotEmpty(indexList)) {
-            result.addAll(indexList);
-        }
-        if (CollectionUtils.isNotEmpty(sequenceList)) {
-            result.addAll(sequenceList);
-        }
-        if (CollectionUtils.isNotEmpty(insertList)) {
-            result.addAll(insertList);
-        }
-        if (CollectionUtils.isNotEmpty(updateList)) {
-            result.addAll(updateList);
-        }
-        if(CollectionUtils.isNotEmpty(selectList)){
-            result.addAll(selectList);
-        }
-        return result;
-    }
-    private void convertQueryStatement(SQLSelectStatement statement) {
+    @Override
+    public void convertQueryStatement(SQLSelectStatement statement) {
         SQLSelect select = statement.getSelect();
         if (select != null) {
             SQLSelectQuery query = select.getQuery();
@@ -118,6 +127,7 @@ public class KingBaseConverter extends BaseConverter {
             }
         }
     }
+
     private String processSelectQuery(SQLSelectQuery query) {
         StringBuilder sb = new StringBuilder();
 
@@ -166,7 +176,7 @@ public class KingBaseConverter extends BaseConverter {
 
             // ORDER BY
             SQLOrderBy orderBy = block.getOrderBy();
-            if (orderBy!= null) {
+            if (orderBy != null) {
                 List<SQLSelectOrderByItem> orderByItems = orderBy.getItems();
                 if (orderByItems != null && !orderByItems.isEmpty()) {
                     sb.append(" ORDER BY ");
@@ -200,6 +210,7 @@ public class KingBaseConverter extends BaseConverter {
 
         return sb.toString();
     }
+
     private static String convertPagination(String query) {
         // 匹配 LIMIT offset, size
         Pattern pattern1 = Pattern.compile("LIMIT\\s+(\\d+)\\s*,\\s*(\\d+)", Pattern.CASE_INSENSITIVE);
@@ -226,10 +237,11 @@ public class KingBaseConverter extends BaseConverter {
         item.getExpr().accept(createFunctionReplaceVisitor());
         String expr = item.getExpr().toString();
         if (item.getAlias() != null) {
-            return expr + " AS " + item.getAlias() ;
+            return expr + " AS " + item.getAlias();
         }
         return expr;
     }
+
     private String processTableSource(SQLTableSource source) {
         if (source instanceof SQLExprTableSource) {
             SQLIdentifierExpr expr = (SQLIdentifierExpr) ((SQLExprTableSource) source).getExpr();
@@ -239,21 +251,23 @@ public class KingBaseConverter extends BaseConverter {
             String left = processTableSource(join.getLeft());
             String right = processTableSource(join.getRight());
             String on = join.getCondition() != null ? " ON " + join.getCondition().toString() : "";
-            return left + " " + join.getJoinType().nameLCase  + " "+ right + on;
+            return left + " " + join.getJoinType().nameLCase + " " + right + on;
         } else if (source instanceof SQLSubqueryTableSource) {
             SQLSelect subQuery = ((SQLSubqueryTableSource) source).getSelect();
             String alias = ((SQLSubqueryTableSource) source).getAlias();
-            return "(" + processSelectQuery(subQuery.getQuery()) + ") AS " + alias ;
+            return "(" + processSelectQuery(subQuery.getQuery()) + ") AS " + alias;
         }
         return source.toString();
     }
+
     private String processWhereCondition(SQLExpr where) {
         // 使用 AST 遍历方式替换函数名
         where.accept(createFunctionReplaceVisitor());
         return ((SQLSelectQueryBlock) where.getParent()).getWhere().toString();
     }
 
-    private void convertCreateTabletStatement(MySqlCreateTableStatement statement){
+    @Override
+    public void convertCreateTabletStatement(MySqlCreateTableStatement statement) {
         String tableName = statement.getTableName()
                 .replace("`", "").replace("\"", "");
         String comment = null;
@@ -267,7 +281,7 @@ public class KingBaseConverter extends BaseConverter {
             sqlAssignMap.put(option.getTarget().toString(), option.getValue());
         });
         if (StringUtils.isNotBlank(comment)) {
-            commentList.add("COMMENT ON TABLE \""+schemaName+"\".\"" + tableName + "\"" + " IS '" + comment + "';");
+            commentList.add("COMMENT ON TABLE \"" + schemaName + "\".\"" + tableName + "\"" + " IS '" + comment + "';");
         }
         StringBuilder builder = new StringBuilder("CREATE TABLE ");
         builder.append("\"").append(schemaName).append("\".\"").append(tableName).append("\"").append("\n(");
@@ -290,14 +304,14 @@ public class KingBaseConverter extends BaseConverter {
                 builder.append(buildColumn((SQLColumnDefinition) column, null));
                 builder.append(",\n");
                 if (StringUtils.isNotBlank(columnComment)) {
-                    commentList.add("COMMENT ON COLUMN \""+schemaName+"\".\"" + tableName + "\".\"" + columnName + "\" IS '" + columnComment + "';");
+                    commentList.add("COMMENT ON COLUMN \"" + schemaName + "\".\"" + tableName + "\".\"" + columnName + "\" IS '" + columnComment + "';");
                 }
             } else if (column instanceof MySqlPrimaryKey) {
                 MySqlPrimaryKey mySqlPrimaryKey = (MySqlPrimaryKey) column;
                 List<SQLSelectOrderByItem> sqlSelectOrderByItems = mySqlPrimaryKey.getIndexDefinition().getColumns();
                 SQLIdentifierExpr expr = (SQLIdentifierExpr) sqlSelectOrderByItems.get(0).getExpr();
-                String primaryName = tableName+"_PRIMARY";
-                alterList.add("ALTER TABLE ONLY \""+schemaName+"\".\"" + tableName + "\" ADD CONSTRAINT \""+primaryName+"\" PRIMARY KEY(\"" + expr.getName().replace("`", "") + "\");");
+                String primaryName = tableName + "_PRIMARY";
+                alterList.add("ALTER TABLE ONLY \"" + schemaName + "\".\"" + tableName + "\" ADD CONSTRAINT \"" + primaryName + "\" PRIMARY KEY(\"" + expr.getName().replace("`", "") + "\");");
             } else if (column instanceof MySqlUnique) {
                 MySqlUnique mySqlKey = (MySqlUnique) column;
                 SQLIndexDefinition sqlIndexDefinition = mySqlKey.getIndexDefinition();
@@ -306,14 +320,14 @@ public class KingBaseConverter extends BaseConverter {
                 sqlSelectOrderByItems.forEach(keyItem -> {
                     if (keyItem.getExpr() instanceof SQLIdentifierExpr) {
                         SQLIdentifierExpr expr = (SQLIdentifierExpr) keyItem.getExpr();
-                        keys.add("\""+expr.getName().replace("`","") + "\"");
+                        keys.add("\"" + expr.getName().replace("`", "") + "\"");
                     } else if (keyItem.getExpr() instanceof SQLMethodInvokeExpr) {
                         SQLMethodInvokeExpr invokeExpr = (SQLMethodInvokeExpr) keyItem.getExpr();
-                        keys.add("\""+invokeExpr.getMethodName().replace("`","") + "\"");
+                        keys.add("\"" + invokeExpr.getMethodName().replace("`", "") + "\"");
                     }
                 });
-                String indexName = "UNIQUE_" + tableName + "_" + StringUtils.join(keys, "_").replace("\"","");
-                alterList.add("ALTER TABLE ONLY \""+schemaName+"\".\"" + tableName + "\" ADD CONSTRAINT \""+ indexName +"\" UNIQUE(" + StringUtils.join(keys, ",") + ");");
+                String indexName = "UNIQUE_" + tableName + "_" + StringUtils.join(keys, "_").replace("\"", "");
+                alterList.add("ALTER TABLE ONLY \"" + schemaName + "\".\"" + tableName + "\" ADD CONSTRAINT \"" + indexName + "\" UNIQUE(" + StringUtils.join(keys, ",") + ");");
             } else if (column instanceof MySqlKey) {
                 MySqlKey mySqlKey = (MySqlKey) column;
                 SQLIndexDefinition sqlIndexDefinition = mySqlKey.getIndexDefinition();
@@ -322,19 +336,19 @@ public class KingBaseConverter extends BaseConverter {
                 sqlSelectOrderByItems.forEach(keyItem -> {
                     if (keyItem.getExpr() instanceof SQLIdentifierExpr) {
                         SQLIdentifierExpr expr = (SQLIdentifierExpr) keyItem.getExpr();
-                        keys.add("\""+expr.getName().replace("`","") + "\"");
+                        keys.add("\"" + expr.getName().replace("`", "") + "\"");
                     } else if (keyItem.getExpr() instanceof SQLMethodInvokeExpr) {
                         SQLMethodInvokeExpr invokeExpr = (SQLMethodInvokeExpr) keyItem.getExpr();
-                        keys.add("\""+invokeExpr.getMethodName().replace("`","") + "\"");
+                        keys.add("\"" + invokeExpr.getMethodName().replace("`", "") + "\"");
                     }
                 });
-                String indexName = "IDX_" + tableName + "_" + StringUtils.join(keys, "_").replace("\"","");
-                indexList.add("CREATE INDEX \"" + indexName + "\" ON \""+schemaName+"\".\"" + tableName + "\" USING BTREE (" + StringUtils.join(keys, ",") + ");");
+                String indexName = "IDX_" + tableName + "_" + StringUtils.join(keys, "_").replace("\"", "");
+                indexList.add("CREATE INDEX \"" + indexName + "\" ON \"" + schemaName + "\".\"" + tableName + "\" USING BTREE (" + StringUtils.join(keys, ",") + ");");
             }
         });
-        builder.replace(builder.length()-2, builder.length()-1, "");
+        builder.replace(builder.length() - 2, builder.length() - 1, "");
         builder.append(");\n");
-        tableList.add(builder.toString());
+        creatTableList.add(builder.toString());
     }
 
     private void convertSequence(String tableName, SQLColumnDefinition column, String increment) {
@@ -371,13 +385,15 @@ public class KingBaseConverter extends BaseConverter {
         sequenceList.add(builder3.toString());
     }
 
-    private void convertInsertStatement(MySqlInsertStatement statement){
-        String sql = statement.toString().replace("`", "").replace("CURRENT_TIMESTAMP()", "CURRENT_TIMESTAMP").replace("current_timestamp()", "CURRENT_TIMESTAMP").replace("b'0'","0").replace("b'1'","1");
+    @Override
+    public void convertInsertStatement(MySqlInsertStatement statement) {
+        String sql = statement.toString().replace("`", "").replace("CURRENT_TIMESTAMP()", "CURRENT_TIMESTAMP").replace("current_timestamp()", "CURRENT_TIMESTAMP").replace("b'0'", "0").replace("b'1'", "1");
         insertList.add(sql);
     }
 
-    private void convertCreateIndexStatement(SQLCreateIndexStatement statement){
-        String tableName = statement.getTableName().toString().replace("`","");
+    @Override
+    public void convertCreateIndexStatement(SQLCreateIndexStatement statement) {
+        String tableName = statement.getTableName().toString().replace("`", "");
         SQLIndexDefinition sqlIndexDefinition = statement.getIndexDefinition();
         List<SQLSelectOrderByItem> sqlSelectOrderByItems = sqlIndexDefinition.getColumns();
         String type = null;
@@ -388,20 +404,21 @@ public class KingBaseConverter extends BaseConverter {
         sqlSelectOrderByItems.forEach(keyItem -> {
             if (keyItem.getExpr() instanceof SQLIdentifierExpr) {
                 SQLIdentifierExpr expr = (SQLIdentifierExpr) keyItem.getExpr();
-                keys.add("\""+expr.getName().replace("`","") + "\"");
+                keys.add("\"" + expr.getName().replace("`", "") + "\"");
             } else if (keyItem.getExpr() instanceof SQLMethodInvokeExpr) {
                 SQLMethodInvokeExpr invokeExpr = (SQLMethodInvokeExpr) keyItem.getExpr();
-                keys.add("\""+invokeExpr.getMethodName().replace("`","") + "\"");
+                keys.add("\"" + invokeExpr.getMethodName().replace("`", "") + "\"");
             }
         });
-        if (StringUtils.isNotBlank(type) && type.equals("UNIQUE")) {
-            String indexName = "UNIQUE_" + tableName + "_" + StringUtils.join(keys, "_").replace("\"","");
-            indexList.add("ALTER TABLE ONLY \""+schemaName+"\".\"" + tableName + "\" ADD CONSTRAINT \""+ indexName +"\" UNIQUE(\"" + StringUtils.join(keys, ",") + "\");");
+        if (StringUtils.isNotBlank(type) && "UNIQUE".equals(type)) {
+            String indexName = "UNIQUE_" + tableName + "_" + StringUtils.join(keys, "_").replace("\"", "");
+            indexList.add("ALTER TABLE ONLY \"" + schemaName + "\".\"" + tableName + "\" ADD CONSTRAINT \"" + indexName + "\" UNIQUE(\"" + StringUtils.join(keys, ",") + "\");");
         } else {
-            String indexName = "IDX_" + tableName + "_" + StringUtils.join(keys, "_").replace("\"","");
-            indexList.add("CREATE INDEX \"" + indexName + "\" ON \""+schemaName+"\".\"" + tableName + "\" USING BTREE (" + StringUtils.join(keys, ",") + ");");
+            String indexName = "IDX_" + tableName + "_" + StringUtils.join(keys, "_").replace("\"", "");
+            indexList.add("CREATE INDEX \"" + indexName + "\" ON \"" + schemaName + "\".\"" + tableName + "\" USING BTREE (" + StringUtils.join(keys, ",") + ");");
         }
     }
+
     private SQLASTVisitor createFunctionReplaceVisitor() {
         return new SQLASTVisitorAdapter() {
             @Override
@@ -448,8 +465,7 @@ public class KingBaseConverter extends BaseConverter {
                                 //  expr.setUsing(gtZero);
                                 //expr.replace(expr, gtZero);
                                 ((SQLSelectQueryBlock) parent).replace(expr, gtZero);
-                            }
-                            else if (parent instanceof SQLInListExpr) {
+                            } else if (parent instanceof SQLInListExpr) {
                                 // 处理 FIND_IN_SET 在 IN 子句中的情况
                                 SQLInListExpr inListExpr = (SQLInListExpr) parent;
                                 inListExpr.addTarget(gtZero);
@@ -505,18 +521,21 @@ public class KingBaseConverter extends BaseConverter {
         };
     }
 
-    private void convertUpdateStatement(MySqlUpdateStatement statement){
-        String sql = statement.toString().replace("`", "").replace("CURRENT_TIMESTAMP()", "CURRENT_TIMESTAMP").replace("current_timestamp()", "CURRENT_TIMESTAMP").replace("b'0'","0").replace("b'1'","1");
+    @Override
+    public void convertUpdateStatement(MySqlUpdateStatement statement) {
+        String sql = statement.toString().replace("`", "").replace("CURRENT_TIMESTAMP()", "CURRENT_TIMESTAMP").replace("current_timestamp()", "CURRENT_TIMESTAMP").replace("b'0'", "0").replace("b'1'", "1");
         updateList.add(sql);
     }
 
-    private void convertDeleteStatement(MySqlDeleteStatement statement){
-        String sql = statement.toString().replace("`", "").replace("b'0'","0").replace("b'1'","1");
+    @Override
+    public void convertDeleteStatement(MySqlDeleteStatement statement) {
+        String sql = statement.toString().replace("`", "").replace("b'0'", "0").replace("b'1'", "1");
         updateList.add(sql);
     }
 
-    private void convertAlterTableStatement(SQLAlterTableStatement statement){
-        String tableName = statement.getTableName().toString().replace("`","");
+    @Override
+    public void convertAlterTableStatement(SQLAlterTableStatement statement) {
+        String tableName = statement.getTableName().toString().replace("`", "");
         statement.getItems().forEach(sqlAlterTableItem -> {
             if (sqlAlterTableItem instanceof SQLAlterTableAddColumn) {
                 SQLAlterTableAddColumn addColumn = (SQLAlterTableAddColumn) sqlAlterTableItem;
@@ -525,13 +544,14 @@ public class KingBaseConverter extends BaseConverter {
                     builder.append(tableName).append("\"");
                     builder.append(" ADD COLUMN ").append(buildColumn(addColumnItem, null)).append(";");
                     SQLCharExpr commentSqlExpr = (SQLCharExpr) addColumnItem.getComment();
-                    String columnName = addColumnItem.getColumnName().replace("`", "").replace("\"", "");;
+                    String columnName = addColumnItem.getColumnName().replace("`", "").replace("\"", "");
+                    ;
                     String columnComment = null;
                     if (Objects.nonNull(commentSqlExpr)) {
                         columnComment = commentSqlExpr.getText();
                     }
                     if (StringUtils.isNotBlank(columnComment)) {
-                        commentList.add("COMMENT ON COLUMN \""+schemaName+"\".\"" + tableName + "\".\"" + columnName + "\" IS '" + columnComment + "';");
+                        commentList.add("COMMENT ON COLUMN \"" + schemaName + "\".\"" + tableName + "\".\"" + columnName + "\" IS '" + columnComment + "';");
                     }
                     alterList.add(builder.toString());
                 });
@@ -548,7 +568,7 @@ public class KingBaseConverter extends BaseConverter {
                     columnComment = commentSqlExpr.getText();
                 }
                 if (StringUtils.isNotBlank(columnComment)) {
-                    commentList.add("COMMENT ON COLUMN \""+schemaName+"\".\"" + tableName + "\".\"" + columnName + "\" IS '" + columnComment + "';");
+                    commentList.add("COMMENT ON COLUMN \"" + schemaName + "\".\"" + tableName + "\".\"" + columnName + "\" IS '" + columnComment + "';");
                 }
             } else if (sqlAlterTableItem instanceof SQLAlterTableAddIndex) {
                 StringBuilder builder = new StringBuilder();
@@ -559,13 +579,13 @@ public class KingBaseConverter extends BaseConverter {
                 sqlSelectOrderByItems.forEach(keyItem -> {
                     if (keyItem.getExpr() instanceof SQLIdentifierExpr) {
                         SQLIdentifierExpr expr = (SQLIdentifierExpr) keyItem.getExpr();
-                        keys.add("\""+expr.getName().replace("`","") + "\"");
+                        keys.add("\"" + expr.getName().replace("`", "") + "\"");
                     } else if (keyItem.getExpr() instanceof SQLMethodInvokeExpr) {
                         SQLMethodInvokeExpr invokeExpr = (SQLMethodInvokeExpr) keyItem.getExpr();
-                        keys.add("\""+invokeExpr.getMethodName().replace("`","") + "\"");
+                        keys.add("\"" + invokeExpr.getMethodName().replace("`", "") + "\"");
                     }
                 });
-                String indexName = "IDX_" + tableName + "_" + StringUtils.join(keys, "_").replace("\"","");
+                String indexName = "IDX_" + tableName + "_" + StringUtils.join(keys, "_").replace("\"", "");
                 builder.append("CREATE INDEX \"" + indexName + "\" ON \"" + tableName + "\"(" + StringUtils.join(keys, ",") + ");");
                 alterList.add(builder.toString());
             } else if (sqlAlterTableItem instanceof SQLAlterTableAddConstraint) {
@@ -575,8 +595,8 @@ public class KingBaseConverter extends BaseConverter {
                     MySqlPrimaryKey mySqlPrimaryKey = (MySqlPrimaryKey) sqlConstraint;
                     List<SQLSelectOrderByItem> sqlSelectOrderByItems = mySqlPrimaryKey.getIndexDefinition().getColumns();
                     SQLIdentifierExpr expr = (SQLIdentifierExpr) sqlSelectOrderByItems.get(0).getExpr();
-                    String primaryName = tableName+"_PRIMARY";
-                    alterList.add("ALTER TABLE ONLY \""+schemaName+"\".\"" + tableName + "\" ADD CONSTRAINT \""+primaryName+"\" PRIMARY KEY(\"" + expr.getName().replace("`", "") + "\");");
+                    String primaryName = tableName + "_PRIMARY";
+                    alterList.add("ALTER TABLE ONLY \"" + schemaName + "\".\"" + tableName + "\" ADD CONSTRAINT \"" + primaryName + "\" PRIMARY KEY(\"" + expr.getName().replace("`", "") + "\");");
                 } else if (sqlConstraint instanceof MySqlUnique) {
                     MySqlUnique mySqlKey = (MySqlUnique) sqlConstraint;
                     SQLIndexDefinition sqlIndexDefinition = mySqlKey.getIndexDefinition();
@@ -585,14 +605,14 @@ public class KingBaseConverter extends BaseConverter {
                     sqlSelectOrderByItems.forEach(keyItem -> {
                         if (keyItem.getExpr() instanceof SQLIdentifierExpr) {
                             SQLIdentifierExpr expr = (SQLIdentifierExpr) keyItem.getExpr();
-                            keys.add("\""+expr.getName().replace("`","") + "\"");
+                            keys.add("\"" + expr.getName().replace("`", "") + "\"");
                         } else if (keyItem.getExpr() instanceof SQLMethodInvokeExpr) {
                             SQLMethodInvokeExpr invokeExpr = (SQLMethodInvokeExpr) keyItem.getExpr();
-                            keys.add("\""+invokeExpr.getMethodName().replace("`","") + "\"");
+                            keys.add("\"" + invokeExpr.getMethodName().replace("`", "") + "\"");
                         }
                     });
-                    String indexName = "UNIQUE_" + tableName + "_" + StringUtils.join(keys, "_").replace("\"","");
-                    alterList.add("ALTER TABLE ONLY \""+schemaName+"\".\"" + tableName + "\" ADD CONSTRAINT \""+ indexName +"\" UNIQUE(\"" + StringUtils.join(keys, ",") + "\");");
+                    String indexName = "UNIQUE_" + tableName + "_" + StringUtils.join(keys, "_").replace("\"", "");
+                    alterList.add("ALTER TABLE ONLY \"" + schemaName + "\".\"" + tableName + "\" ADD CONSTRAINT \"" + indexName + "\" UNIQUE(\"" + StringUtils.join(keys, ",") + "\");");
                 } else if (sqlConstraint instanceof MySqlKey) {
                     MySqlKey mySqlKey = (MySqlKey) sqlConstraint;
                     SQLIndexDefinition sqlIndexDefinition = mySqlKey.getIndexDefinition();
@@ -601,17 +621,18 @@ public class KingBaseConverter extends BaseConverter {
                     sqlSelectOrderByItems.forEach(keyItem -> {
                         if (keyItem.getExpr() instanceof SQLIdentifierExpr) {
                             SQLIdentifierExpr expr = (SQLIdentifierExpr) keyItem.getExpr();
-                            keys.add("\""+expr.getName().replace("`","") + "\"");
+                            keys.add("\"" + expr.getName().replace("`", "") + "\"");
                         } else if (keyItem.getExpr() instanceof SQLMethodInvokeExpr) {
                             SQLMethodInvokeExpr invokeExpr = (SQLMethodInvokeExpr) keyItem.getExpr();
-                            keys.add("\""+invokeExpr.getMethodName().replace("`","") + "\"");
+                            keys.add("\"" + invokeExpr.getMethodName().replace("`", "") + "\"");
                         }
                     });
-                    String indexName = "IDX_" + tableName + "_" + StringUtils.join(keys, "_").replace("\"","");
-                    indexList.add("CREATE INDEX \"" + indexName + "\" ON \""+schemaName+"\".\"" + tableName + "\" USING BTREE (" + StringUtils.join(keys, ",") + ");");
+                    String indexName = "IDX_" + tableName + "_" + StringUtils.join(keys, "_").replace("\"", "");
+                    indexList.add("CREATE INDEX \"" + indexName + "\" ON \"" + schemaName + "\".\"" + tableName + "\" USING BTREE (" + StringUtils.join(keys, ",") + ");");
                 }
             } else if (sqlAlterTableItem instanceof MySqlAlterTableChangeColumn) {
-                String columnName = ((MySqlAlterTableChangeColumn) sqlAlterTableItem).getColumnName().getSimpleName().replace("`", "").replace("\"", "");;
+                String columnName = ((MySqlAlterTableChangeColumn) sqlAlterTableItem).getColumnName().getSimpleName().replace("`", "").replace("\"", "");
+                ;
                 SQLColumnDefinition newColumn = ((MySqlAlterTableChangeColumn) sqlAlterTableItem).getNewColumnDefinition();
                 String newColumnName = newColumn.getColumnName().replace("`", "").replace("\"", "");
 
@@ -625,13 +646,14 @@ public class KingBaseConverter extends BaseConverter {
                     columnComment = commentSqlExpr.getText();
                 }
                 if (StringUtils.isNotBlank(columnComment)) {
-                    commentList.add("COMMENT ON COLUMN \""+schemaName+"\".\"" + tableName + "\".\"" + columnName + "\" IS '" + columnComment + "';");
+                    commentList.add("COMMENT ON COLUMN \"" + schemaName + "\".\"" + tableName + "\".\"" + columnName + "\" IS '" + columnComment + "';");
                 }
             }
         });
     }
 
-    private void convertRenameTableStatement(MySqlRenameTableStatement statement){
+    @Override
+    public void convertRenameTableStatement(MySqlRenameTableStatement statement) {
         MySqlRenameTableStatement.Item item = (MySqlRenameTableStatement.Item) statement.getItems().get(0);
         String name = item.getName().getSimpleName();
         String toName = item.getTo().getSimpleName();
@@ -639,13 +661,15 @@ public class KingBaseConverter extends BaseConverter {
         alterList.add("ALTER SEQUENCE IF EXISTS \"" + name + "_id_SEQ" + "\" RENAME TO \"" + toName + "_id_SEQ\";");
     }
 
-    private void convertDropTableStatement(SQLDropTableStatement statement){
-        String table = ((SQLIdentifierExpr)statement.getTableSources().get(0).getExpr()).getName().replace("`","");
+    @Override
+    public void convertDropTableStatement(SQLDropTableStatement statement) {
+        String table = ((SQLIdentifierExpr) statement.getTableSources().get(0).getExpr()).getName().replace("`", "");
         alterList.add("DROP TABLE IF EXISTS \"" + table + "\";");
     }
 
-    private void convertTruncateStatement(SQLTruncateStatement statement){
-        String table = ((SQLIdentifierExpr)statement.getTableSources().get(0).getExpr()).getName().replace("`","");
+    @Override
+    public void convertTruncateStatement(SQLTruncateStatement statement) {
+        String table = ((SQLIdentifierExpr) statement.getTableSources().get(0).getExpr()).getName().replace("`", "");
         alterList.add("TRUNCATE TABLE \"" + table + "\";");
     }
 
@@ -659,17 +683,17 @@ public class KingBaseConverter extends BaseConverter {
         if ("VARCHAR".equals(dataTypeName)) {
             SQLIntegerExpr sqlIntegerExpr = (SQLIntegerExpr) sqlExprs.get(0);
             builder.append("\"").append(columnName).append("\" CHARACTER VARYING(").append(sqlIntegerExpr.getNumber().intValue() * 4).append(")");
-        } else if ("TIMESTAMP".equals(dataTypeName) || "DATETIME".equals(dataTypeName)){
+        } else if ("TIMESTAMP".equals(dataTypeName) || "DATETIME".equals(dataTypeName)) {
             builder.append("\"").append(columnName).append("\" ").append("TIMESTAMP(0) without time zone");
-        } else if ("INT".equals(dataTypeName)){
+        } else if ("INT".equals(dataTypeName)) {
             builder.append("\"").append(columnName).append("\" ").append("INTEGER");
-        } else if ("BIT".equals(dataTypeName)){
+        } else if ("BIT".equals(dataTypeName)) {
             builder.append("\"").append(columnName).append("\" ").append("TINYINT");
-        } else if ("LONGTEXT".equals(dataTypeName)){
+        } else if ("LONGTEXT".equals(dataTypeName)) {
             builder.append("\"").append(columnName).append("\" ").append("TEXT");
-        } else if ("MEDIUMTEXT".equals(dataTypeName)){
+        } else if ("MEDIUMTEXT".equals(dataTypeName)) {
             builder.append("\"").append(columnName).append("\" TEXT");
-        } else if ("DECIMAL".equals(dataTypeName)){
+        } else if ("DECIMAL".equals(dataTypeName)) {
             SQLIntegerExpr precision = (SQLIntegerExpr) sqlExprs.get(0);
             SQLIntegerExpr scale = (SQLIntegerExpr) sqlExprs.get(1);
             builder.append("\"").append(columnName).append("\" ").append("DECIMAL(").append(precision.getNumber()).append(", ").append(scale.getNumber()).append(")");
@@ -697,7 +721,7 @@ public class KingBaseConverter extends BaseConverter {
                 }
             }
         }
-        if (CollectionUtils.isNotEmpty(constraints) && constraints.get(0) instanceof SQLNotNullConstraint) {
+        if (Objects.nonNull(constraints) && !constraints.isEmpty() && constraints.get(0) instanceof SQLNotNullConstraint) {
             builder.append(" NOT NULL");
         }
         return builder.toString();
