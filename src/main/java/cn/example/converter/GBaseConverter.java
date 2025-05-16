@@ -78,7 +78,6 @@ public class GBaseConverter extends BaseConverter {
         super();
     }
 
-    private String schemaName = "public";
 
     /**
      * 定义MySQL和南大通用数据库的函数映射
@@ -97,15 +96,6 @@ public class GBaseConverter extends BaseConverter {
 
     private String sequenceName = null;
 
-    /**
-     * 数据库逻辑容器
-     *
-     * @param database 数据库逻辑容器
-     */
-    public void setDataBase(String database) {
-        this.schemaName = database;
-    }
-
 
     /**
      * 转换器适配
@@ -119,10 +109,8 @@ public class GBaseConverter extends BaseConverter {
     }
 
 
-
-
     @Override
-    public void convertQueryStatement(SQLSelectStatement statement) {
+    public void convertQueryStatement(String schema, SQLSelectStatement statement) {
         SQLSelect select = statement.getSelect();
         if (select != null) {
             SQLSelectQuery query = select.getQuery();
@@ -392,7 +380,7 @@ public class GBaseConverter extends BaseConverter {
     }
 
     @Override
-    public void convertCreateTabletStatement(MySqlCreateTableStatement statement) {
+    public void convertCreateTabletStatement(String schema, MySqlCreateTableStatement statement) {
         String tableName = statement.getTableName().replace("`", "").replace("\"", "");
         String comment = null;
         if (Objects.nonNull(statement.getComment())) {
@@ -423,7 +411,7 @@ public class GBaseConverter extends BaseConverter {
                 }
                 Boolean autoIncrement = ((SQLColumnDefinition) column).isAutoIncrement();
                 if (autoIncrement) {
-                    convertSequence(tableName, (SQLColumnDefinition) column, increment);
+                    convertSequence(schema, tableName, (SQLColumnDefinition) column, increment);
                 }
                 builder.append(buildColumn((SQLColumnDefinition) column, null));
                 builder.append(",\n");
@@ -475,9 +463,9 @@ public class GBaseConverter extends BaseConverter {
         creatTableList.add(builder.toString());
     }
 
-    private void convertSequence(String tableName, SQLColumnDefinition column, String increment) {
+    private void convertSequence(String schema, String tableName, SQLColumnDefinition column, String increment) {
         StringBuilder builder = new StringBuilder("SET search_path = ");
-        builder.append(schemaName).append(";\n");
+        builder.append(schema).append(";\n");
         String columnName = column.getColumnName().replace("`", "").replace("\"", "");
         sequenceName = tableName + "_" + columnName + "_seq";
         builder.append(" CREATE  SEQUENCE ").append(sequenceName).append("\n");
@@ -497,13 +485,13 @@ public class GBaseConverter extends BaseConverter {
     }
 
     @Override
-    public void convertInsertStatement(MySqlInsertStatement statement) {
+    public void convertInsertStatement(String schema, MySqlInsertStatement statement) {
         String sql = statement.toString().replace("`", "").replace("CURRENT_TIMESTAMP()", "CURRENT_TIMESTAMP").replace("current_timestamp()", "CURRENT_TIMESTAMP").replace("b'0'", "0").replace("b'1'", "1");
         insertList.add(sql);
     }
 
     @Override
-    public void convertCreateIndexStatement(SQLCreateIndexStatement statement) {
+    public void convertCreateIndexStatement(String schema, SQLCreateIndexStatement statement) {
         String tableName = statement.getTableName().toString().replace("`", "");
         SQLIndexDefinition sqlIndexDefinition = statement.getIndexDefinition();
         List<SQLSelectOrderByItem> sqlSelectOrderByItems = sqlIndexDefinition.getColumns();
@@ -531,19 +519,19 @@ public class GBaseConverter extends BaseConverter {
     }
 
     @Override
-    public void convertUpdateStatement(MySqlUpdateStatement statement) {
+    public void convertUpdateStatement(String schema, MySqlUpdateStatement statement) {
         String sql = statement.toString().replace("`", "").replace("CURRENT_TIMESTAMP()", "CURRENT_TIMESTAMP").replace("current_timestamp()", "CURRENT_TIMESTAMP").replace("b'0'", "0").replace("b'1'", "1");
         updateList.add(sql);
     }
 
     @Override
-    public void convertDeleteStatement(MySqlDeleteStatement statement) {
+    public void convertDeleteStatement(String schema, MySqlDeleteStatement statement) {
         String sql = statement.toString().replace("`", "");
         updateList.add(sql);
     }
 
     @Override
-    public void convertAlterTableStatement(SQLAlterTableStatement statement) {
+    public void convertAlterTableStatement(String schema, SQLAlterTableStatement statement) {
         String tableName = statement.getTableName().toString().replace("`", "");
         statement.getItems().forEach(sqlAlterTableItem -> {
             if (sqlAlterTableItem instanceof SQLAlterTableAddColumn) {
@@ -695,7 +683,7 @@ public class GBaseConverter extends BaseConverter {
     }
 
     @Override
-    public void convertRenameTableStatement(MySqlRenameTableStatement statement) {
+    public void convertRenameTableStatement(String schema, MySqlRenameTableStatement statement) {
         MySqlRenameTableStatement.Item item = (MySqlRenameTableStatement.Item) statement.getItems().get(0);
         String name = item.getName().getSimpleName().replace("`", "");
         String toName = item.getTo().getSimpleName().replace("`", "");
@@ -703,14 +691,14 @@ public class GBaseConverter extends BaseConverter {
     }
 
     @Override
-    public void convertDropTableStatement(SQLDropTableStatement statement) {
+    public void convertDropTableStatement(String schema, SQLDropTableStatement statement) {
         String table = ((SQLIdentifierExpr) statement.getTableSources().get(0).getExpr()).getName().replace("`", "");
         alterList.add("DROP TABLE " + table + ";");
     }
 
 
     @Override
-    public void convertTruncateStatement(SQLTruncateStatement statement) {
+    public void convertTruncateStatement(String schema, SQLTruncateStatement statement) {
         // TODO
     }
 

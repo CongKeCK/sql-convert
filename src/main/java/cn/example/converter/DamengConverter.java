@@ -81,17 +81,6 @@ public class DamengConverter extends BaseConverter {
         super();
     }
 
-    private String schemaName = "public";
-
-    /**
-     * 数据库逻辑容器
-     *
-     * @param database 数据库逻辑容器
-     */
-    public void setDataBase(String database) {
-        this.schemaName = database;
-    }
-
     /**
      * 定义MySQL和达梦数据库的函数映射
      */
@@ -150,7 +139,7 @@ public class DamengConverter extends BaseConverter {
 
 
     @Override
-    public void convertQueryStatement(SQLSelectStatement statement) {
+    public void convertQueryStatement(String schema, SQLSelectStatement statement) {
         SQLSelect select = statement.getSelect();
         if (select != null) {
             SQLSelectQuery query = select.getQuery();
@@ -402,7 +391,7 @@ public class DamengConverter extends BaseConverter {
 
 
     @Override
-    public void convertCreateTabletStatement(MySqlCreateTableStatement statement) {
+    public void convertCreateTabletStatement(String schema,MySqlCreateTableStatement statement) {
         String tableName = statement.getTableName()
                 .replace("`", "").replace("\"", "").toUpperCase();
         String comment = null;
@@ -477,7 +466,7 @@ public class DamengConverter extends BaseConverter {
     }
 
     @Override
-    public void convertInsertStatement(MySqlInsertStatement statement) {
+    public void convertInsertStatement(String schema,MySqlInsertStatement statement) {
         String tableName = statement.getTableName().toString().replace("`", "").toUpperCase();
         StringBuilder builder = new StringBuilder("SET IDENTITY_INSERT \"");
         builder.append(tableName).append("\" ON;");
@@ -491,7 +480,7 @@ public class DamengConverter extends BaseConverter {
     }
 
     @Override
-    public void convertCreateIndexStatement(SQLCreateIndexStatement statement) {
+    public void convertCreateIndexStatement(String schema,SQLCreateIndexStatement statement) {
         String tableName = statement.getTableName().replace("`", "").toUpperCase();
         SQLIndexDefinition sqlIndexDefinition = statement.getIndexDefinition();
         List<SQLSelectOrderByItem> sqlSelectOrderByItems = sqlIndexDefinition.getColumns();
@@ -520,7 +509,7 @@ public class DamengConverter extends BaseConverter {
     }
 
     @Override
-    public void convertUpdateStatement(MySqlUpdateStatement statement) {
+    public void convertUpdateStatement(String schema,MySqlUpdateStatement statement) {
 //        StringBuilder builder = new StringBuilder("UPDATE \"");
 //        String tableName = statement.getTableName().toString().replace("`","").toUpperCase();
 //        builder.append(tableName).append("\" ");
@@ -542,7 +531,7 @@ public class DamengConverter extends BaseConverter {
     }
 
     @Override
-    public void convertDeleteStatement(MySqlDeleteStatement statement) {
+    public void convertDeleteStatement(String schema,MySqlDeleteStatement statement) {
 //        StringBuilder builder = new StringBuilder("DELETE FROM \"");
 //        String tableName = statement.getTableName().toString().replace("`","").toUpperCase();
 //        builder.append(tableName).append("\" ");
@@ -558,7 +547,7 @@ public class DamengConverter extends BaseConverter {
     }
 
     @Override
-    public void convertAlterTableStatement(SQLAlterTableStatement statement) {
+    public void convertAlterTableStatement(String schema,SQLAlterTableStatement statement) {
         String tableName = statement.getTableName().toString().replace("`", "").toUpperCase();
         statement.getItems().forEach(sqlAlterTableItem -> {
             if (sqlAlterTableItem instanceof SQLAlterTableAddColumn) {
@@ -672,7 +661,7 @@ public class DamengConverter extends BaseConverter {
     }
 
     @Override
-    public void convertRenameTableStatement(MySqlRenameTableStatement statement) {
+    public void convertRenameTableStatement(String schema,MySqlRenameTableStatement statement) {
         MySqlRenameTableStatement.Item item = (MySqlRenameTableStatement.Item) statement.getItems().get(0);
         String name = item.getName().getSimpleName().replace("`", "").toUpperCase();
         String toName = item.getTo().getSimpleName().replace("`", "").toUpperCase();
@@ -680,13 +669,13 @@ public class DamengConverter extends BaseConverter {
     }
 
     @Override
-    public void convertDropTableStatement(SQLDropTableStatement statement) {
+    public void convertDropTableStatement(String schema,SQLDropTableStatement statement) {
         String table = ((SQLIdentifierExpr) statement.getTableSources().get(0).getExpr()).getName().replace("`", "").toUpperCase();
         alterList.add("DROP TABLE IF EXISTS \"" + table + "\";");
     }
 
     @Override
-    public void convertTruncateStatement(SQLTruncateStatement statement) {
+    public void convertTruncateStatement(String schema,SQLTruncateStatement statement) {
         String table = ((SQLIdentifierExpr) statement.getTableSources().get(0).getExpr()).getName().replace("`", "").toUpperCase();
         alterList.add("TRUNCATE TABLE \"" + table + "\";");
     }

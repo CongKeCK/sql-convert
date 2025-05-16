@@ -84,25 +84,26 @@ public abstract class BaseConverter {
      */
     public final Map<String, SQLExpr> selectAliasMap = new HashMap<>();
 
-    /**
-     * SQL语法树映射
-     */
-    private final Map<Class<?>, Consumer<Object>> conversionStrategies = new HashMap<>();
 
     /**
      * 初始化策略映射
+     *
+     * @param database 数据库逻辑容器
+     * @return SQL语法树映射
      */
-    public BaseConverter() {
-        conversionStrategies.put(MySqlCreateTableStatement.class, stmt -> convertCreateTabletStatement((MySqlCreateTableStatement) stmt));
-        conversionStrategies.put(MySqlInsertStatement.class, stmt -> convertInsertStatement((MySqlInsertStatement) stmt));
-        conversionStrategies.put(SQLCreateIndexStatement.class, stmt -> convertCreateIndexStatement((SQLCreateIndexStatement) stmt));
-        conversionStrategies.put(MySqlUpdateStatement.class, stmt -> convertUpdateStatement((MySqlUpdateStatement) stmt));
-        conversionStrategies.put(MySqlDeleteStatement.class, stmt -> convertDeleteStatement((MySqlDeleteStatement) stmt));
-        conversionStrategies.put(SQLAlterTableStatement.class, stmt -> convertAlterTableStatement((SQLAlterTableStatement) stmt));
-        conversionStrategies.put(MySqlRenameTableStatement.class, stmt -> convertRenameTableStatement((MySqlRenameTableStatement) stmt));
-        conversionStrategies.put(SQLDropTableStatement.class, stmt -> convertDropTableStatement((SQLDropTableStatement) stmt));
-        conversionStrategies.put(SQLTruncateStatement.class, stmt -> convertTruncateStatement((SQLTruncateStatement) stmt));
-        conversionStrategies.put(SQLSelectStatement.class, stmt -> convertQueryStatement((SQLSelectStatement) stmt));
+    public Map<Class<?>, Consumer<Object>> baseConverterMap(String database) {
+        Map<Class<?>, Consumer<Object>> conversionStrategies = new HashMap<>();
+        conversionStrategies.put(MySqlCreateTableStatement.class, stmt -> convertCreateTabletStatement(database, (MySqlCreateTableStatement) stmt));
+        conversionStrategies.put(MySqlInsertStatement.class, stmt -> convertInsertStatement(database, (MySqlInsertStatement) stmt));
+        conversionStrategies.put(SQLCreateIndexStatement.class, stmt -> convertCreateIndexStatement(database, (SQLCreateIndexStatement) stmt));
+        conversionStrategies.put(MySqlUpdateStatement.class, stmt -> convertUpdateStatement(database, (MySqlUpdateStatement) stmt));
+        conversionStrategies.put(MySqlDeleteStatement.class, stmt -> convertDeleteStatement(database, (MySqlDeleteStatement) stmt));
+        conversionStrategies.put(SQLAlterTableStatement.class, stmt -> convertAlterTableStatement(database, (SQLAlterTableStatement) stmt));
+        conversionStrategies.put(MySqlRenameTableStatement.class, stmt -> convertRenameTableStatement(database, (MySqlRenameTableStatement) stmt));
+        conversionStrategies.put(SQLDropTableStatement.class, stmt -> convertDropTableStatement(database, (SQLDropTableStatement) stmt));
+        conversionStrategies.put(SQLTruncateStatement.class, stmt -> convertTruncateStatement(database, (SQLTruncateStatement) stmt));
+        conversionStrategies.put(SQLSelectStatement.class, stmt -> convertQueryStatement(database, (SQLSelectStatement) stmt));
+        return conversionStrategies;
     }
 
 
@@ -114,13 +115,6 @@ public abstract class BaseConverter {
      */
     abstract boolean support(String dbType);
 
-    /**
-     * 数据库逻辑容器
-     *
-     * @param database 数据库逻辑容器
-     */
-    abstract void setDataBase(String database);
-
 
     /**
      * 翻译转换
@@ -130,12 +124,11 @@ public abstract class BaseConverter {
      * @return 结果集
      */
     public List<String> convert(String database, String originalSql) {
-        setDataBase(database);
         List<SQLStatement> stmtList = SQLUtils.parseStatements(originalSql, JdbcConstants.MYSQL);
         List<String> result = new ArrayList<>();
         stmtList.forEach(statement -> {
             // 语法树翻译转化
-            processConvertStatement(statement);
+            processConvertStatement(database, statement);
             List<String> collect = Stream.of(creatTableList, alterSequenceList, sequenceList, commentList, indexList, alterList, insertList, updateList, selectList).
                     flatMap(Collection::stream).
                     filter(Objects::nonNull).
@@ -152,9 +145,11 @@ public abstract class BaseConverter {
     /**
      * 语法树翻译转化
      *
+     * @param database  数据库逻辑容器
      * @param statement 抽象语法树
      */
-    private void processConvertStatement(SQLStatement statement) {
+    private void processConvertStatement(String database, SQLStatement statement) {
+        Map<Class<?>, Consumer<Object>> conversionStrategies = baseConverterMap(database);
         Consumer<Object> consumer = conversionStrategies.get(statement.getClass());
         if (Objects.isNull(consumer)) {
             log.error("Unsupported statement type: " + statement.getClass());
@@ -167,71 +162,81 @@ public abstract class BaseConverter {
     /**
      * DDL-CREATE 语法树转换
      *
+     * @param database  数据库逻辑容器
      * @param statement 语法树
      */
-    abstract void convertCreateTabletStatement(MySqlCreateTableStatement statement);
+    abstract void convertCreateTabletStatement(String database, MySqlCreateTableStatement statement);
 
     /**
      * DML-INSERT 语法树转换
      *
+     * @param database  数据库逻辑容器
      * @param statement 语法树
      */
-    abstract void convertInsertStatement(MySqlInsertStatement statement);
+    abstract void convertInsertStatement(String database, MySqlInsertStatement statement);
 
     /**
      * DDL-INDEX 语法树转换
      *
+     * @param database  数据库逻辑容器
      * @param statement 语法树
      */
-    abstract void convertCreateIndexStatement(SQLCreateIndexStatement statement);
+    abstract void convertCreateIndexStatement(String database, SQLCreateIndexStatement statement);
 
     /**
      * DML-UPDATE 语法树转换
      *
+     * @param database  数据库逻辑容器
      * @param statement 语法树
      */
-    abstract void convertUpdateStatement(MySqlUpdateStatement statement);
+    abstract void convertUpdateStatement(String database, MySqlUpdateStatement statement);
 
     /**
      * DML-DELETE 语法树转换
      *
+     * @param database  数据库逻辑容器
      * @param statement 语法树
      */
-    abstract void convertDeleteStatement(MySqlDeleteStatement statement);
+    abstract void convertDeleteStatement(String database, MySqlDeleteStatement statement);
 
     /**
      * DLL-ALTER TABLE 语法树转换
      *
+     * @param database  数据库逻辑容器
      * @param statement 语法树
      */
-    abstract void convertAlterTableStatement(SQLAlterTableStatement statement);
+    abstract void convertAlterTableStatement(String database, SQLAlterTableStatement statement);
 
     /**
      * DDL-RENAME 语法树转换
      *
+     * @param database  数据库逻辑容器
      * @param statement 语法树
      */
-    abstract void convertRenameTableStatement(MySqlRenameTableStatement statement);
+    abstract void convertRenameTableStatement(String database, MySqlRenameTableStatement statement);
 
     /**
      * DDL-Drop语法树转换
      *
+     * @param database  数据库逻辑容器
      * @param statement 语法树
      */
-    abstract void convertDropTableStatement(SQLDropTableStatement statement);
+    abstract void convertDropTableStatement(String database, SQLDropTableStatement statement);
 
     /**
      * 截断操作语法树转换
      *
+     * @param database  数据库逻辑容器
      * @param statement 语法树
      */
-    abstract void convertTruncateStatement(SQLTruncateStatement statement);
+    abstract void convertTruncateStatement(String database, SQLTruncateStatement statement);
 
     /**
      * 查询语法树转换
      *
+     * @param database  数据库逻辑容器
      * @param statement 语法树
      */
-    abstract void convertQueryStatement(SQLSelectStatement statement);
+    abstract void convertQueryStatement(String database, SQLSelectStatement statement);
 
 }
