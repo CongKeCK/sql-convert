@@ -8,7 +8,6 @@ import com.alibaba.druid.sql.ast.SQLLimit;
 import com.alibaba.druid.sql.ast.SQLObject;
 import com.alibaba.druid.sql.ast.SQLOrderBy;
 import com.alibaba.druid.sql.ast.SQLOrderingSpecification;
-import com.alibaba.druid.sql.ast.SQLStatement;
 import com.alibaba.druid.sql.ast.expr.SQLAggregateExpr;
 import com.alibaba.druid.sql.ast.expr.SQLBinaryExpr;
 import com.alibaba.druid.sql.ast.expr.SQLBinaryOpExpr;
@@ -57,7 +56,6 @@ import com.alibaba.druid.sql.dialect.mysql.ast.statement.MySqlUpdateStatement;
 import com.alibaba.druid.sql.visitor.SQLASTVisitor;
 import com.alibaba.druid.sql.visitor.SQLASTVisitorAdapter;
 import com.alibaba.druid.util.JdbcConstants;
-import org.apache.commons.collections.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 
 import java.util.ArrayList;
@@ -75,6 +73,13 @@ import java.util.regex.Pattern;
  * @Description: DamengConverter
  */
 public class DamengConverter extends BaseConverter {
+
+    /**
+     * 初始化策略映射
+     */
+    public DamengConverter() {
+        super();
+    }
 
 
     /**
@@ -98,6 +103,7 @@ public class DamengConverter extends BaseConverter {
         FUNCTION_MAPPING.put("COALESCE", "COALESCE");
         FUNCTION_MAPPING.put("REPLACE", "REPLACE");
     }
+
 
     /**
      * 转换器适配
@@ -130,11 +136,6 @@ public class DamengConverter extends BaseConverter {
         }
 
         return query;
-    }
-
-
-    public DamengConverter(SQLStatement statement) {
-        super.statement = statement;
     }
 
 
@@ -645,9 +646,8 @@ public class DamengConverter extends BaseConverter {
                 SQLColumnDefinition newColumn = ((MySqlAlterTableChangeColumn) sqlAlterTableItem).getNewColumnDefinition();
                 String newColumnName = newColumn.getColumnName().replace("`", "").replace("\"", "").toUpperCase();
                 alterList.add("ALTER TABLE \"" + tableName + "\" ALTER \"" + columnName + "\" RENAME TO \"" + newColumnName + "\";");
-                StringBuilder builder = new StringBuilder("ALTER TABLE \"");
-                builder.append(tableName).append("\"");
-                builder.append(" MODIFY ").append(buildColumn(newColumn, null)).append(";\n");
+                String builder = "ALTER TABLE \"" + tableName + "\"" +
+                        " MODIFY " + buildColumn(newColumn, null) + ";\n";
                 SQLCharExpr commentSqlExpr = (SQLCharExpr) newColumn.getComment();
                 String columnComment = null;
                 if (Objects.nonNull(commentSqlExpr)) {
@@ -656,7 +656,7 @@ public class DamengConverter extends BaseConverter {
                 if (StringUtils.isNotBlank(columnComment)) {
                     commentList.add("COMMENT ON COLUMN \"" + tableName + "\".\"" + newColumnName + "\" IS '" + columnComment + "';");
                 }
-                alterList.add(builder.toString());
+                alterList.add(builder);
             }
         });
     }
@@ -730,7 +730,7 @@ public class DamengConverter extends BaseConverter {
                 builder.append("'").append(sqlCharExpr.getText()).append("'");
             }
         }
-        if (CollectionUtils.isNotEmpty(constraints) && constraints.get(0) instanceof SQLNotNullConstraint) {
+        if (Objects.nonNull(constraints) && !constraints.isEmpty() && constraints.get(0) instanceof SQLNotNullConstraint) {
             builder.append(" NOT NULL");
         } else {
             if (Objects.isNull(sqlExpr) || sqlExpr instanceof SQLNullExpr) {

@@ -8,7 +8,6 @@ import com.alibaba.druid.sql.ast.SQLLimit;
 import com.alibaba.druid.sql.ast.SQLObject;
 import com.alibaba.druid.sql.ast.SQLOrderBy;
 import com.alibaba.druid.sql.ast.SQLOrderingSpecification;
-import com.alibaba.druid.sql.ast.SQLStatement;
 import com.alibaba.druid.sql.ast.expr.SQLAggregateExpr;
 import com.alibaba.druid.sql.ast.expr.SQLBinaryExpr;
 import com.alibaba.druid.sql.ast.expr.SQLBinaryOpExpr;
@@ -56,7 +55,6 @@ import com.alibaba.druid.sql.dialect.mysql.ast.statement.MySqlUpdateStatement;
 import com.alibaba.druid.sql.visitor.SQLASTVisitor;
 import com.alibaba.druid.sql.visitor.SQLASTVisitorAdapter;
 import com.alibaba.druid.util.JdbcConstants;
-import org.apache.commons.collections.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 
 import java.util.ArrayList;
@@ -75,6 +73,10 @@ import java.util.regex.Pattern;
  * @Description: GBaseConverter
  */
 public class GBaseConverter extends BaseConverter {
+
+    public GBaseConverter() {
+        super();
+    }
 
     private String schemaName = "public";
 
@@ -95,12 +97,7 @@ public class GBaseConverter extends BaseConverter {
 
     private String sequenceName = null;
 
-    public GBaseConverter(SQLStatement statement, String schemaName) {
-        super.statement = statement;
-        if (StringUtils.isNotBlank(schemaName)) {
-            this.schemaName = schemaName;
-        }
-    }
+
 
     /**
      * 转换器适配
@@ -595,7 +592,7 @@ public class GBaseConverter extends BaseConverter {
                         }
                     }
                 }
-                if (CollectionUtils.isNotEmpty(constraints) && constraints.get(0) instanceof SQLNotNullConstraint) {
+                if (Objects.nonNull(constraints) && !constraints.isEmpty() && constraints.get(0) instanceof SQLNotNullConstraint) {
                     builder.append(" ALTER ").append(columnName).append(" SET NOT NULL,\n");
                 }
                 builder.replace(builder.length() - 2, builder.length() - 1, ";");
@@ -752,7 +749,7 @@ public class GBaseConverter extends BaseConverter {
                 }
             }
         }
-        if (CollectionUtils.isNotEmpty(constraints) && constraints.get(0) instanceof SQLNotNullConstraint) {
+        if (Objects.nonNull(constraints) && !constraints.isEmpty() && constraints.get(0) instanceof SQLNotNullConstraint) {
             builder.append(" NOT NULL");
         }
         return builder.toString();

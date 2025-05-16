@@ -8,7 +8,6 @@ import com.alibaba.druid.sql.ast.SQLLimit;
 import com.alibaba.druid.sql.ast.SQLObject;
 import com.alibaba.druid.sql.ast.SQLOrderBy;
 import com.alibaba.druid.sql.ast.SQLOrderingSpecification;
-import com.alibaba.druid.sql.ast.SQLStatement;
 import com.alibaba.druid.sql.ast.expr.SQLAggregateExpr;
 import com.alibaba.druid.sql.ast.expr.SQLBinaryExpr;
 import com.alibaba.druid.sql.ast.expr.SQLBinaryOpExpr;
@@ -57,7 +56,6 @@ import com.alibaba.druid.sql.dialect.mysql.ast.statement.MySqlUpdateStatement;
 import com.alibaba.druid.sql.visitor.SQLASTVisitor;
 import com.alibaba.druid.sql.visitor.SQLASTVisitorAdapter;
 import com.alibaba.druid.util.JdbcConstants;
-import org.apache.commons.collections.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 
 import java.util.ArrayList;
@@ -76,6 +74,10 @@ import java.util.regex.Pattern;
  * @Description: KingBaseConverter
  */
 public class KingBaseConverter extends BaseConverter {
+
+    public KingBaseConverter() {
+        super();
+    }
 
     /**
      * schema名称
@@ -99,12 +101,6 @@ public class KingBaseConverter extends BaseConverter {
         // 可以根据需要继续添加更多函数映射
     }
 
-    public KingBaseConverter(SQLStatement statement, String schemaName) {
-        super.statement = statement;
-        if (StringUtils.isNotBlank(schemaName)) {
-            this.schemaName = schemaName;
-        }
-    }
 
     /**
      * 转换器适配
@@ -725,7 +721,7 @@ public class KingBaseConverter extends BaseConverter {
                 }
             }
         }
-        if (CollectionUtils.isNotEmpty(constraints) && constraints.get(0) instanceof SQLNotNullConstraint) {
+        if (Objects.nonNull(constraints) && !constraints.isEmpty() && constraints.get(0) instanceof SQLNotNullConstraint) {
             builder.append(" NOT NULL");
         }
         return builder.toString();
