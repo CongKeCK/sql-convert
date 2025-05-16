@@ -84,6 +84,14 @@ public class KingBaseConverter extends BaseConverter {
      */
     private String schemaName = "PUBLIC";
 
+    /**
+     * 数据库逻辑容器
+     *
+     * @param database 数据库逻辑容器
+     */
+    public void setDataBase(String database) {
+        this.schemaName = database;
+    }
 
     /**
      * 定义MySQL和人大金仓数据库的函数映射

@@ -97,6 +97,14 @@ public class GBaseConverter extends BaseConverter {
 
     private String sequenceName = null;
 
+    /**
+     * 数据库逻辑容器
+     *
+     * @param database 数据库逻辑容器
+     */
+    public void setDataBase(String database) {
+        this.schemaName = database;
+    }
 
 
     /**

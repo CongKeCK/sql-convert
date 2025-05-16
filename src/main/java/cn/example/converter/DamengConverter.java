@@ -81,6 +81,16 @@ public class DamengConverter extends BaseConverter {
         super();
     }
 
+    private String schemaName = "public";
+
+    /**
+     * 数据库逻辑容器
+     *
+     * @param database 数据库逻辑容器
+     */
+    public void setDataBase(String database) {
+        this.schemaName = database;
+    }
 
     /**
      * 定义MySQL和达梦数据库的函数映射

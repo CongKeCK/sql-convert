@@ -114,13 +114,23 @@ public abstract class BaseConverter {
      */
     abstract boolean support(String dbType);
 
+    /**
+     * 数据库逻辑容器
+     *
+     * @param database 数据库逻辑容器
+     */
+    abstract void setDataBase(String database);
+
 
     /**
      * 翻译转换
      *
+     * @param database    数据库逻辑容器
+     * @param originalSql 原始sql
      * @return 结果集
      */
-    public List<String> convert(String schemaName, String originalSql) {
+    public List<String> convert(String database, String originalSql) {
+        setDataBase(database);
         List<SQLStatement> stmtList = SQLUtils.parseStatements(originalSql, JdbcConstants.MYSQL);
         List<String> result = new ArrayList<>();
         stmtList.forEach(statement -> {
