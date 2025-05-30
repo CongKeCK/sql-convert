@@ -1,5 +1,9 @@
 package cn.example.converter;
 
+import cn.example.converter.convert.BaseConverter;
+import cn.example.converter.convert.DamengConverter;
+import cn.example.converter.convert.GBaseConverter;
+import cn.example.converter.convert.KingBaseConverter;
 import com.alibaba.druid.util.JdbcConstants;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.ibatis.executor.statement.StatementHandler;
@@ -92,19 +96,19 @@ public class SqlAdapter implements Interceptor {
 
 
     public static void main(String[] args) {
-        String sql = "SELECT \n" +
-                "    u.id AS user_id,\n" +
-                "    u.name AS user_name,\n" +
-                "    COUNT(o.id) AS total_orders,\n" +
-                "    SUM(o.amount) AS total_amount,\n" +
-                "    IFNULL(u.email, 'no_email') AS email,\n" +
-                "    DATE_FORMAT(u.created_at, '%Y-%m') AS reg_month\n" +
-                "FROM users u\n" +
-                "LEFT JOIN orders o ON u.id = o.user_id\n" +
-                "WHERE u.status = 1\n" +
-                "GROUP BY u.id, u.name\n" +
-                "HAVING total_orders > 5 AND total_amount > 1000\n" +
-                "ORDER BY total_amount DESC\n" +
+        String sql = "SELECT  " +
+                "    u.id AS user_id, " +
+                "    u.name AS user_name, " +
+                "    COUNT(o.id) AS total_orders, " +
+                "    SUM(o.amount) AS total_amount, " +
+                "    IFNULL(u.email, 'no_email') AS email, " +
+                "    DATE_FORMAT(u.created_at, '%Y-%m') AS reg_month " +
+                "FROM users u " +
+                "LEFT JOIN orders o ON u.id = o.user_id " +
+                "WHERE u.status = 1 " +
+                "GROUP BY u.id, u.name " +
+                "HAVING total_orders > 5 AND total_amount > 1000 " +
+                "ORDER BY total_amount DESC " +
                 "LIMIT 10 OFFSET 20;";
         long start = System.currentTimeMillis();
         String dbType = JdbcConstants.KINGBASE.name();

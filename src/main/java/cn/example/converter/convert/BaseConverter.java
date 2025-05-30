@@ -1,4 +1,4 @@
-package cn.example.converter;
+package cn.example.converter.convert;
 
 import com.alibaba.druid.sql.SQLUtils;
 import com.alibaba.druid.sql.ast.SQLExpr;
@@ -113,7 +113,7 @@ public abstract class BaseConverter {
      * @param dbType 数据库类型
      * @return 是否适配
      */
-    abstract boolean support(String dbType);
+    public abstract boolean support(String dbType);
 
 
     /**
