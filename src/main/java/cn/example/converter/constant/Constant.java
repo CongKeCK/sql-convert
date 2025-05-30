@@ -159,5 +159,10 @@ public final class Constant {
      */
     public static final String FUNC_CURRENT_TIMESTAMP = "CURRENT_TIMESTAMP";
 
+    /**
+     * IDX_
+     */
+    public static final String IDX = "IDX_";
+
 
 }

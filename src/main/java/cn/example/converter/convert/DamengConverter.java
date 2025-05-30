@@ -474,7 +474,7 @@ public class DamengConverter extends BaseConverter {
                     SQLIdentifierExpr expr = (SQLIdentifierExpr) keyItem.getExpr();
                     keys.add("\"" + expr.getName().replace("`", Constant.EMPTY).toUpperCase() + "\"");
                 });
-                String indexName = "IDX_" + tableName + "_" + StringUtils.join(keys, "_").replace("\"", Constant.EMPTY);
+                String indexName = Constant.IDX + tableName + "_" + StringUtils.join(keys, "_").replace("\"", Constant.EMPTY);
                 indexList.add("CREATE INDEX \"" + indexName + "\" ON \"" + tableName + "\"(" + StringUtils.join(keys, Constant.COMMA) + ");");
             }
         });
@@ -517,7 +517,7 @@ public class DamengConverter extends BaseConverter {
             String indexName = "UNIQUE_" + tableName + "_" + StringUtils.join(keys, "_").replace("\"", Constant.EMPTY);
             indexList.add("ALTER TABLE \"" + tableName + "\" ADD CONSTRAINT \"" + indexName + "\" UNIQUE(" + StringUtils.join(keys, Constant.COMMA) + ");");
         } else {
-            String indexName = "IDX_" + tableName + "_" + StringUtils.join(keys, "_").replace("\"", Constant.EMPTY);
+            String indexName = Constant.IDX + tableName + "_" + StringUtils.join(keys, "_").replace("\"", Constant.EMPTY);
             indexList.add("CREATE INDEX \"" + indexName + "\" ON \"" + tableName + "\"(" + StringUtils.join(keys, Constant.COMMA) + ");");
         }
     }
@@ -542,7 +542,8 @@ public class DamengConverter extends BaseConverter {
 //        updateList.add(builder.toString());
 
         String sql = statement.toString().replace("`", Constant.EMPTY).replace(FUNCTION_CURRENT_TIMESTAMP, Constant.FUNC_CURRENT_TIMESTAMP).
-                replace(FUNCTION_CURRENT_TIMESTAMP.toLowerCase(), Constant.FUNC_CURRENT_TIMESTAMP).replace("b'0'", "0").replace("b'1'", "1");
+                replace(FUNCTION_CURRENT_TIMESTAMP.toLowerCase(), Constant.FUNC_CURRENT_TIMESTAMP).replace("b'0'", "0").
+                replace("b'1'", "1");
         updateList.add(sql);
     }
 
@@ -607,7 +608,7 @@ public class DamengConverter extends BaseConverter {
                         keys.add("\"" + invokeExpr.getMethodName().replace("`", Constant.EMPTY).toUpperCase() + "\"");
                     }
                 });
-                String indexName = "IDX_" + tableName + "_" + StringUtils.join(keys, "_").replace("\"", Constant.EMPTY);
+                String indexName = Constant.IDX + tableName + "_" + StringUtils.join(keys, "_").replace("\"", Constant.EMPTY);
                 alterList.add("CREATE INDEX \"" + indexName + "\" ON \"" + tableName + "\"(" + StringUtils.join(keys, Constant.COMMA) + ");");
             } else if (sqlAlterTableItem instanceof SQLAlterTableAddConstraint) {
                 SQLAlterTableAddConstraint addIndex = (SQLAlterTableAddConstraint) sqlAlterTableItem;
@@ -643,7 +644,7 @@ public class DamengConverter extends BaseConverter {
                             keys.add("\"" + invokeExpr.getMethodName().replace("`", Constant.EMPTY).toUpperCase() + "\"");
                         }
                     });
-                    String indexName = "IDX_" + tableName + "_" + StringUtils.join(keys, "_").replace("\"", Constant.EMPTY);
+                    String indexName = Constant.IDX + tableName + "_" + StringUtils.join(keys, "_").replace("\"", Constant.EMPTY);
                     alterList.add("CREATE INDEX \"" + indexName + "\" ON \"" + tableName + "\"(" + StringUtils.join(keys, Constant.COMMA) + ");");
                 }
             } else if (sqlAlterTableItem instanceof MySqlAlterTableChangeColumn) {
